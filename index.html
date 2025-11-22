@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>FunCaption — Live</title>
+<style>
+  body{margin:0;font-family:Inter,system-ui,Arial;background:#071019;color:#e6f7fb}
+  .wrap{max-width:900px;margin:40px auto;padding:22px}
+  .card{background:#071316;padding:20px;border-radius:10px;border:1px solid rgba(0,224,255,0.06)}
+  label{display:block;color:#9aa6b2;margin-bottom:6px}
+  input,select{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:#e6f7fb}
+  .mood-grid{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+  .mood-btn{padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:#9aa6b2;cursor:pointer}
+  .mood-btn.active{background:rgba(0,224,255,0.06);color:#00e0ff;border-color:rgba(0,224,255,0.12)}
+  .controls{display:flex;gap:8px;margin-top:12px}
+  .btn{padding:10px 12px;border-radius:8px;border:none;background:#00e0ff;color:#001;cursor:pointer}
+  .result{margin-top:14px;padding:12px;background:#081217;border-radius:8px}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h2>FunCaption — Test</h2>
+      <label for="subject">Subject</label>
+      <input id="subject" placeholder="e.g. gym transformation">
+
+      <label style="margin-top:12px">Mood (pick one)</label>
+      <div class="mood-grid" id="moodGrid"></div>
+
+      <select id="moodSelect" aria-label="Mood" style="margin-top:8px">
+        <option value="" disabled selected>-- choose mood --</option>
+        <option>Attitude</option><option>Confident</option><option>Romantic</option><option>Funny</option>
+        <option>Sarcastic</option><option>Motivational</option><option>Edgy</option><option>Luxury</option>
+        <option>Professional</option><option>Inspirational</option><option>Party</option><option>Emotional</option>
+        <option>Chill</option><option>Dark</option><option>Trendy</option><option>Caring</option>
+        <option>Bold</option><option>Playful</option><option>Storytelling</option><option>Minimal</option>
+        <option>Promotional</option><option>Nostalgic</option><option>Rebellious</option><option>Lifestyle</option>
+        <option>Product Launch</option><option>Meme</option><option>Aesthetic</option><option>Empowering</option>
+        <option>Satirical</option><option>Dramatic</option>
+      </select>
+
+      <div style="margin-top:8px">
+        <label style="display:inline-block">Hashtags</label>
+        <input id="hashtags" type="checkbox" style="margin-left:8px">
+      </div>
+
+      <div class="controls">
+        <button id="generate" class="btn">Generate</button>
+        <button id="clear" class="btn" style="background:#334">Clear</button>
+      </div>
+
+      <div id="status" style="margin-top:8px;color:#9aa6b2">Ready</div>
+      <div class="result" id="result">Result will appear here</div>
+    </div>
+  </div>
+
+<script>
+/* CONFIG - paste your webhook + token */
+const MAKE_WEBHOOK = 'https://hook.eu2.make.com/4kbdnpo89i0u8o5egt9edlepbs8kxn6d';
+const CLIENT_TOKEN = 'fc_secret_2025';
+/* END CONFIG */
+
+const moods = ["Attitude","Confident","Romantic","Funny","Sarcastic","Motivational","Edgy","Luxury","Professional","Inspirational","Party","Emotional","Chill","Dark","Trendy","Caring","Bold","Playful","Storytelling","Minimal","Promotional","Nostalgic","Rebellious","Lifestyle","Product Launch","Meme","Aesthetic","Empowering","Satirical","Dramatic"];
+
+document.addEventListener('DOMContentLoaded', ()=>{
+  const grid = document.getElementById('moodGrid');
+  const sel = document.getElementById('moodSelect');
+  const status = document.getElementById('status');
+  const result = document.getElementById('result');
+
+  // populate grid (static select is already present)
+  moods.forEach(m=>{
+    const b = document.createElement('button');
+    b.type='button'; b.className='mood-btn'; b.textContent = m;
+    b.addEventListener('click', ()=> {
+      document.querySelectorAll('.mood-btn').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+      sel.value = m;
+    });
+    grid.appendChild(b);
+  });
+
+  // sync select -> grid
+  sel.addEventListener('change', ()=> {
+    const v = sel.value;
+    document.querySelectorAll('.mood-btn').forEach(b => b.classList.toggle('active', b.textContent === v));
+  });
+
+  document.getElementById('generate').addEventListener('click', async ()=>{
+    const subject = (document.getElementById('subject').value||'').trim();
+    const mood = sel.value || '';
+    const include_hashtags = !!document.getElementById('hashtags').checked;
+    if(!subject){ alert('subject required'); return; }
+    if(!mood){ alert('choose mood'); return; }
+
+    status.textContent = 'Sending...';
+    result.textContent = '';
+
+    const payload = { subject, mood, include_hashtags, variants:1, clientToken: CLIENT_TOKEN };
+
+    try{
+      const res = await fetch(MAKE_WEBHOOK, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      const data = await res.json();
+      if(data.caption) result.textContent = data.caption;
+      else if(Array.isArray(data.captions)) result.textContent = data.captions.join('\n\n');
+      else result.textContent = JSON.stringify(data);
+      status.textContent = 'Done';
+    }catch(e){
+      console.error(e);
+      status.textContent = 'Error: ' + (e.message||'network');
+      result.textContent = 'Error contacting webhook, check console';
+    }
+  });
+
+  document.getElementById('clear').addEventListener('click', ()=>{
+    document.getElementById('subject').value=''; sel.selectedIndex=0; document.querySelectorAll('.mood-btn').forEach(x=>x.classList.remove('active')); document.getElementById('hashtags').checked=false; result.textContent='Result will appear here';
+  });
+});
+</script>
+</body>
+</html>
